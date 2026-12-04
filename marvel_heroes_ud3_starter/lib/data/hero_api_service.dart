@@ -1,5 +1,8 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:http/http.dart' as http;
-import '../model/hero_extra.dart';
+import '../model/hero_item.dart';
 
 class HeroApiService {
   HeroApiService({http.Client? client, String? projectUrl, String? publishableKey})
@@ -7,28 +10,53 @@ class HeroApiService {
         projectUrl = projectUrl ?? const String.fromEnvironment('SUPABASE_URL'),
         publishableKey = publishableKey ??
             const String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
-  final http.Client _client;
 
+  final http.Client _client;
   final String projectUrl;
   final String publishableKey;
-  static const useSample = bool.fromEnvironment('USE_SAMPLE_API');
 
-  // Solo para ensayar la interfaz durante una incidencia; la API real ya está preparada.
-  static const _sample = <String, HeroExtra>{
-    'capitan_america': HeroExtra(heroId: 'capitan_america', team: 'Vengadores', extraInfo: 'Lidera al equipo.'),
-    'iron_man': HeroExtra(heroId: 'iron_man', team: 'Vengadores', extraInfo: 'Diseña su propia armadura.'),
-    'hulk': HeroExtra(heroId: 'hulk', team: 'Vengadores', extraInfo: 'Combina ciencia y fuerza.'),
-    'viuda_negra': HeroExtra(heroId: 'viuda_negra', team: 'Vengadores', extraInfo: 'Especialista en inteligencia.'),
-    'thor': HeroExtra(heroId: 'thor', team: 'Vengadores', extraInfo: 'Portador del trueno.'),
-    'gamora': HeroExtra(heroId: 'gamora', team: 'Guardianes', extraInfo: 'Forma parte de los Guardianes.'),
-  };
-
-  // RETO UD3 A2: petición HTTPS real, código, JSON y validación del ID.
-  Future<HeroExtra> fetch(String heroId) async {
-    if (useSample) {
-      return _sample[heroId] ?? (throw StateError('Héroe sin muestra'));
+  // RETO UD3 A1: GET HTTPS, cabeceras, estado, lista JSON y HeroItem.fromJson.
+  Future<List<HeroItem>> fetchCatalog() async {
+    if(projectUrl.isEmpty || publishableKey.isEmpty){
+      throw StateError('Faltan SUPABASE_URL o SUPABASE_PUBLISHABLE_KEY');
     }
-    throw StateError('RETO UD3 A2: completar consulta HTTPS a Supabase');
+
+    final baseUrl = projectUrl.endsWith("/")
+    ? projectUrl.substring(0, projectUrl.length -1)
+        : projectUrl;
+
+
+    final uri = Uri.parse("$baseUrl/rest/v1/hero_extras").replace(
+      queryParameters: {
+        'select' : 'hero_id,nombre,imagen_url,estadisticas,team,extra_info',
+        'order' : 'nombre.asc,hero_id.asc'
+      }
+    );
+
+    final response = await _client.get(
+      uri,
+      headers: {
+        'apikey': publishableKey,
+        'Accept': 'application/json'
+      }
+    );
+
+    if(response.statusCode != 200){
+      throw HttpException("Error al cargar el catalogo (HTTP ${response.statusCode}",
+      uri: uri);
+    }
+
+    final decodedBody = utf8.decode(response.bodyBytes);
+    final decodedJson = jsonDecode(decodedBody);
+
+    if (decodedJson is! List) {
+      throw const FormatException('La respuesta de Supabase no es una lista JSON');
+    }
+
+    return decodedJson
+        .map((item) => HeroItem.fromJson(item as Map<String, dynamic>))
+        .toList();
+
   }
 
   void close() => _client.close();

@@ -13,12 +13,20 @@ class HeroStats extends StatelessWidget{
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context)!;
-    return Row(
-      mainAxisAlignment: .spaceEvenly,
-      children: [
-        Chip(label: Text("${t.power}: $power")),
-        Chip(label: Text("${t.intelligence}: $intelligence"))
-      ],
+    return Container(
+      decoration: BoxDecoration(border: Border.all(color: Colors.black,width: 1)),
+      child: Column(
+        children: [
+          Text("Estadisticas del heroe"),
+          Wrap(
+            spacing: 4,
+            children: [
+              Chip(label: Text("${t.power}: $power")),
+              Chip(label: Text("${t.intelligence}: $intelligence"))
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

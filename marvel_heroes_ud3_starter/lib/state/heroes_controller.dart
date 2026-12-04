@@ -1,56 +1,83 @@
 import 'package:flutter/foundation.dart';
 import '../data/hero_repository.dart';
-import '../model/hero_extra.dart';
+import '../model/hero_item.dart';
 
 class HeroesController extends ChangeNotifier {
-  HeroesController(this.repository);
+  HeroesController(this.repository, {this.catalog = const []});
   final HeroRepository repository;
 
-  Set<String> favorites = {};
+  List<HeroItem> catalog;
+  bool loadingCatalog = false;
+  String? catalogError;
+  final Map<String, HeroItem> _favorites = {};
+  final Set<String> _saving = {};
   bool loadingFavorites = true;
   String? favoritesError;
-  final Map<String, HeroExtra> extras = {};
-  final Set<String> loadingExtra = {};
-  final Map<String, String> extraErrors = {};
+  bool _disposed = false;
 
-  bool isFavorite(String id) => favorites.contains(id);
+  Iterable<HeroItem> get favorites => _favorites.values;
+
+  bool isFavorite(String id) => _favorites.containsKey(id);
+  bool isSaving(String id) => loadingFavorites || _saving.contains(id);
+
+  Future<void> loadCatalog() async {
+    if (loadingCatalog) return;
+    loadingCatalog = true;
+    catalogError = null;
+    _notify();
+    try {
+      catalog = await repository.catalog();
+    } catch (error) {
+      catalog = const [];
+      catalogError = 'No se pudo cargar el catálogo: $error';
+    } finally {
+      loadingCatalog = false;
+      _notify();
+    }
+  }
 
   Future<void> loadFavorites() async {
     loadingFavorites = true;
     favoritesError = null;
-    notifyListeners();
+    _notify();
     try {
-      favorites = await repository.favorites();
+      final rows = await repository.favorites();
+      _favorites
+        ..clear()
+        ..addEntries(rows.map((hero) => MapEntry(hero.id, hero)));
     } catch (error) {
       favoritesError = 'No se pudo leer SQLite: $error';
     } finally {
       loadingFavorites = false;
-      notifyListeners();
+      _notify();
     }
   }
 
-  Future<void> setFavorite(String id, bool selected) async {
-    if (selected) {
-      await repository.saveFavorite(id);
-      favorites = {...favorites, id};
-    } else {
-      await repository.deleteFavorite(id);
-      favorites = {...favorites}..remove(id);
-    }
-    notifyListeners();
-  }
-
-  Future<void> loadExtra(String id) async {
-    loadingExtra.add(id);
-    extraErrors.remove(id);
-    notifyListeners();
+  Future<void> setFavorite(HeroItem hero, bool selected) async {
+    if (isSaving(hero.id)) return;
+    _saving.add(hero.id);
+    _notify();
     try {
-      extras[id] = await repository.extra(id);
-    } catch (error) {
-      extraErrors[id] = error.toString();
+      if (selected) {
+        await repository.saveFavorite(hero);
+        _favorites[hero.id] = hero;
+      } else {
+        await repository.deleteFavorite(hero.id);
+        _favorites.remove(hero.id);
+      }
     } finally {
-      loadingExtra.remove(id);
-      notifyListeners();
+      _saving.remove(hero.id);
+      _notify();
     }
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }

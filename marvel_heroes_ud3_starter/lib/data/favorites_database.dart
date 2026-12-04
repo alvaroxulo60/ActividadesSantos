@@ -1,11 +1,21 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
+import '../model/hero_item.dart';
+
 part 'favorites_database.g.dart';
 
-// La tabla y el archivo generado se entregan preparados en el starter.
 class FavoriteHeroes extends Table {
   TextColumn get heroId => text()();
+
+  TextColumn get name => text().nullable()();
+
+  TextColumn get imageUrl => text().nullable()();
+
+  IntColumn get power => integer().nullable()();
+
+  IntColumn get intelligence => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {heroId};
 }
@@ -13,20 +23,55 @@ class FavoriteHeroes extends Table {
 @DriftDatabase(tables: [FavoriteHeroes])
 class FavoritesDatabase extends _$FavoritesDatabase {
   FavoritesDatabase([QueryExecutor? executor])
-      : super(executor ?? driftDatabase(name: 'marvel_heroes_ud3'));
+    : super(executor ?? driftDatabase(name: 'marvel_heroes_ud3'));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
-  // RETO UD3 A1: sustituye los tres métodos por operaciones Drift reales.
-  Future<Set<String>> readIds() async => {};
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.addColumn(favoriteHeroes, favoriteHeroes.name);
+        await m.addColumn(favoriteHeroes, favoriteHeroes.imageUrl);
+        await m.addColumn(favoriteHeroes, favoriteHeroes.power);
+        await m.addColumn(favoriteHeroes, favoriteHeroes.intelligence);
+      }
+    },
+  );
 
-  Future<void> addId(String id) async {
-    // RETO UD3 A1: insertar heroId sin duplicados.
+  // RETO UD3 A2: leer filas y reconstruir las fichas de Favoritos.
+  Future<List<HeroItem>> readFavorites() async {
+    final heroesFavoritos = await select(favoriteHeroes).get();
+    return heroesFavoritos
+        .map(
+          (heroe) => HeroItem(
+            heroe.heroId,
+            heroe.name ?? heroe.heroId,
+            heroe.power,
+            heroe.intelligence,
+            "",
+            imageUrl: heroe.imageUrl,
+          ),
+        )
+        .toList();
   }
 
-  Future<void> removeId(String id) async {
-    // RETO UD3 A1: borrar solo este heroId.
+  // RETO UD3 A2: guarda los campos de la ficha remota, con heroId como clave.
+  Future<void> saveFavorite(HeroItem hero) async {
+    await into(favoriteHeroes).insertOnConflictUpdate(
+      FavoriteHeroesCompanion.insert(
+        heroId: hero.id,
+        name: Value(hero.name),
+        imageUrl: Value(hero.imageUrl),
+        power: Value(hero.power),
+        intelligence: Value(hero.intelligence),
+      ),
+    );
   }
 
+  // RETO UD3 A2: elimina solo la fila correspondiente al ID.
+  Future<void> removeFavorite(String id) async {
+    await (delete(favoriteHeroes)..where((favorito) => favorito.heroId.equals(id))).go();
+  }
 }

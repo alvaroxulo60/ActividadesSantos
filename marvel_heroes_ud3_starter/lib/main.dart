@@ -1,3 +1,4 @@
+import 'data/heroes.dart';
 import 'package:flutter/material.dart';
 import 'data/favorites_database.dart';
 import 'data/hero_api_service.dart';
@@ -17,7 +18,10 @@ class MarvelHeroesApp extends StatefulWidget {
 
 class _MarvelHeroesAppState extends State<MarvelHeroesApp> {
   late final HeroRepository repository = HeroRepository(FavoritesDatabase(), HeroApiService());
-  late final HeroesController controller = HeroesController(repository)..loadFavorites();
+  late final HeroesController controller = HeroesController(repository)
+    // RETO UD3 A1: quita el catálogo de muestra y activa ..loadCatalog().
+    ..loadCatalog()
+    ..loadFavorites();
 
   @override
   void dispose() {

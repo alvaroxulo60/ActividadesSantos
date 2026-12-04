@@ -1,4 +1,4 @@
-import '../model/hero_extra.dart';
+import '../model/hero_item.dart';
 import 'favorites_database.dart';
 import 'hero_api_service.dart';
 
@@ -7,10 +7,10 @@ class HeroRepository {
   final FavoritesDatabase database;
   final HeroApiService api;
 
-  Future<Set<String>> favorites() => database.readIds();
-  Future<void> saveFavorite(String id) => database.addId(id);
-  Future<void> deleteFavorite(String id) => database.removeId(id);
-  Future<HeroExtra> extra(String id) => api.fetch(id);
+  Future<List<HeroItem>> catalog() => api.fetchCatalog();
+  Future<List<HeroItem>> favorites() => database.readFavorites();
+  Future<void> saveFavorite(HeroItem hero) => database.saveFavorite(hero);
+  Future<void> deleteFavorite(String id) => database.removeFavorite(id);
 
   Future<void> close() async {
     api.close();

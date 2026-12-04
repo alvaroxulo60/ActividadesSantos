@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import '../data/heroes.dart';
+import '../model/hero_item.dart';
 import '../data/peer_service.dart';
 
 class PeerScreen extends StatefulWidget {
-  const PeerScreen({super.key});
+  const PeerScreen({super.key, required this.catalog});
+  final List<HeroItem> catalog;
   @override
   State<PeerScreen> createState() => _PeerScreenState();
 }
@@ -11,7 +12,7 @@ class PeerScreen extends StatefulWidget {
 class _PeerScreenState extends State<PeerScreen> {
   final PeerService service = PeerService();
   final TextEditingController ip = TextEditingController();
-  String selected = heroes.first.id;
+  String? selected;
   String myIp = 'Iniciando receptor…';
   String received = 'Aún no se ha recibido ningún héroe.';
   String result = '';
@@ -19,6 +20,7 @@ class _PeerScreenState extends State<PeerScreen> {
   @override
   void initState() {
     super.initState();
+    selected = widget.catalog.firstOrNull?.id;
     service.start((id) {
       if (mounted) setState(() => received = 'Recibido: $id');
     }).then((value) {
@@ -36,9 +38,11 @@ class _PeerScreenState extends State<PeerScreen> {
   }
 
   Future<void> send() async {
+    final id = selected;
+    if (id == null) return;
     setState(() => result = 'Enviando…');
     try {
-      final confirmation = await service.send(ip.text, selected);
+      final confirmation = await service.send(ip.text, id);
       if (mounted) setState(() => result = confirmation);
     } catch (error) {
       if (mounted) setState(() => result = 'Sin confirmación: $error');
@@ -57,9 +61,9 @@ class _PeerScreenState extends State<PeerScreen> {
       TextField(controller: ip, keyboardType: TextInputType.number,
         decoration: const InputDecoration(labelText: 'IPv4 del receptor', hintText: '192.168.1.20')),
       DropdownButton<String>(value: selected, isExpanded: true,
-        items: [for (final hero in heroes) DropdownMenuItem(value: hero.id, child: Text(hero.name))],
+        items: [for (final hero in widget.catalog) DropdownMenuItem(value: hero.id, child: Text(hero.name))],
         onChanged: (value) => setState(() => selected = value ?? selected)),
-      FilledButton(onPressed: send, child: const Text('Enviar héroe')),
+      FilledButton(onPressed: selected == null ? null : send, child: const Text('Enviar héroe')),
       Text(result, key: const ValueKey('send-result')),
     ])),
   );
